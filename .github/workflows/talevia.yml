@@ -1,0 +1,46 @@
+name: Talevia Video
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "preview = map check sheet (fast), full = final video"
+        type: choice
+        options: [full, preview]
+        default: full
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Unzip project
+        run: |
+          ZIP=$(ls -t Talevia*.zip | head -n 1)
+          echo "Using $ZIP"
+          mkdir work && unzip -q "$ZIP" -d work
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install tools
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          pip install numpy==2.2.6 opencv-python-headless==4.11.0.86 pillow==11.3.0 faster-whisper==1.1.1
+
+      - name: Download NASA satellite maps and render
+        working-directory: work
+        run: python -u build.py --mode ${{ inputs.mode }}
+
+      - name: Upload result
+        uses: actions/upload-artifact@v6
+        with:
+          name: Talevia-${{ inputs.mode }}
+          path: |
+            work/out/*.mp4
+            !work/out/part*.mp4
+            work/out/preview_sheet.jpg
+          compression-level: 0
